@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Snake Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #fff;
+        }
+
+        .container {
+            text-align: center;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+            backdrop-filter: blur(4px);
+        }
+
+        h1 {
+            margin-bottom: 10px;
+            font-size: 2.5em;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+            letter-spacing: 2px;
+        }
+
+        .stats {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 20px;
+            gap: 20px;
+        }
+
+        .stat {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 15px 25px;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .stat-label {
+            font-size: 0.9em;
+            opacity: 0.8;
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #4ade80;
+        }
+
+        canvas {
+            background: linear-gradient(to bottom, #1a1a2e, #16213e);
+            border: 3px solid #764ba2;
+            border-radius: 10px;
+            display: block;
+            margin: 30px 0;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 12px 30px;
+            font-size: 1em;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #4ade80, #22c55e);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(74, 222, 128, 0.4);
+        }
+
+        .btn-primary:active {
+            transform: translateY(0);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #ef4444, #dc2626);
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(239, 68, 68, 0.4);
+        }
+
+        .btn-secondary:active {
+            transform: translateY(0);
+        }
+
+        .info {
+            font-size: 0.95em;
+            opacity: 0.9;
+            line-height: 1.6;
+            margin-top: 20px;
+        }
+
+        .difficulty-selector {
+            margin: 20px 0;
+        }
+
+        .difficulty-selector label {
+            margin-right: 10px;
+            font-weight: bold;
+        }
+
+        .difficulty-selector select {
+            padding: 8px 15px;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1em;
+        }
+
+        .difficulty-selector select option {
+            background: #1a1a2e;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🐍 SNAKE GAME</h1>
+        
+        <div class="stats">
+            <div class="stat">
+                <div class="stat-label">Score</div>
+                <div class="stat-value" id="score">0</div>
+            </div>
+            <div class="stat">
+                <div class="stat-label">High Score</div>
+                <div class="stat-value" id="highScore">0</div>
+            </div>
+            <div class="stat">
+                <div class="stat-label">Level</div>
+                <div class="stat-value" id="level">1</div>
+            </div>
+        </div>
+
+        <div class="difficulty-selector">
+            <label for="difficulty">Difficulty:</label>
+            <select id="difficulty">
+                <option value="easy">Easy</option>
+                <option value="medium" selected>Medium</option>
+                <option value="hard">Hard</option>
+            </select>
+        </div>
+
+        <canvas id="gameCanvas" width="400" height="400"></canvas>
+
+        <div class="controls">
+            <button class="btn-primary" onclick="game.start()">Start Game</button>
+            <button class="btn-secondary" onclick="game.gameOver = true">Stop Game</button>
+        </div>
+
+        <div class="info">
+            <p><strong>Controls:</strong> Arrow Keys or WASD</p>
+            <p>Eat the food 🍎 to grow and earn points!</p>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreDisplay = document.getElementById('score');
+        const highScoreDisplay = document.getElementById('highScore');
+        const levelDisplay = document.getElementById('level');
+        const difficultySelect = document.getElementById('difficulty');
+
+        const gridSize = 20;
+        const tileCount = canvas.width / gridSize;
+
+        let game = {
+            snake: [{ x: 10, y: 10 }],
+            food: { x: 15, y: 15 },
+            direction: { x: 1, y: 0 },
+            nextDirection: { x: 1, y: 0 },
+            score: 0,
+            highScore: localStorage.getItem('snakeHighScore') || 0,
+            level: 1,
+            gameRunning: false,
+            gameOver: false,
+            speed: 100
+        };
+
+        highScoreDisplay.textContent = game.highScore;
+
+        const difficultySettings = {
+            easy: { speed: 120 },
+            medium: { speed: 80 },
+            hard: { speed: 50 }
+        };
+
+        function generateFood() {
+            let newFood;
+            let collision;
+            do {
+                collision = false;
+                newFood = {
+                    x: Math.floor(Math.random() * tileCount),
+                    y: Math.floor(Math.random() * tileCount)
+                };
+                for (let segment of game.snake) {
+                    if (segment.x === newFood.x && segment.y === newFood.y) {
+                        collision = true;
+                        break;
+                    }
+                }
+            } while (collision);
+            return newFood;
+        }
+
+        function update() {
+            if (game.gameOver) {
+                game.gameRunning = false;
+                return;
+            }
+
+            game.direction = game.nextDirection;
+
+            const head = { x: game.snake[0].x + game.direction.x, y: game.snake[0].y + game.direction.y };
+
+            // Wrap around edges
+            head.x = (head.x + tileCount) % tileCount;
+            head.y = (head.y + tileCount) % tileCount;
+
+            // Check self collision
+            for (let segment of game.snake) {
+                if (head.x === segment.x && head.y === segment.y) {
+                    game.gameOver = true;
+                    alert(`Game Over! Final Score: ${game.score}`);
+                    return;
+                }
+            }
+
+            game.snake.unshift(head);
+
+            // Check food collision
+            if (head.x === game.food.x && head.y === game.food.y) {
+                game.score += 10 * game.level;
+                scoreDisplay.textContent = game.score;
+                game.food = generateFood();
+
+                // Level up every 5 foods
+                if (game.snake.length % 5 === 0) {
+                    game.level++;
+                    levelDisplay.textContent = game.level;
+                    game.speed = Math.max(30, game.speed - 5);
+                }
+
+                if (game.score > game.highScore) {
+                    game.highScore = game.score;
+                    highScoreDisplay.textContent = game.highScore;
+                    localStorage.setItem('snakeHighScore', game.highScore);
+                }
+            } else {
+                game.snake.pop();
+            }
+        }
+
+        function draw() {
+            // Clear canvas
+            ctx.fillStyle = 'rgba(26, 26, 46, 0.8)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Draw grid (optional)
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+            ctx.lineWidth = 1;
+            for (let i = 0; i <= tileCount; i++) {
+                ctx.beginPath();
+                ctx.moveTo(i * gridSize, 0);
+                ctx.lineTo(i * gridSize, canvas.height);
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(0, i * gridSize);
+                ctx.lineTo(canvas.width, i * gridSize);
+                ctx.stroke();
+            }
+
+            // Draw snake
+            game.snake.forEach((segment, index) => {
+                if (index === 0) {
+                    // Head
+                    ctx.fillStyle = '#4ade80';
+                    ctx.shadowColor = '#4ade80';
+                    ctx.shadowBlur = 10;
+                } else {
+                    // Body
+                    const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+                    gradient.addColorStop(0, '#22c55e');
+                    gradient.addColorStop(1, '#16a34a');
+                    ctx.fillStyle = gradient;
+                    ctx.shadowBlur = 5;
+                }
+
+                ctx.fillRect(
+                    segment.x * gridSize + 2,
+                    segment.y * gridSize + 2,
+                    gridSize - 4,
+                    gridSize - 4
+                );
+                ctx.shadowBlur = 0;
+            });
+
+            // Draw food
+            ctx.fillStyle = '#ef4444';
+            ctx.shadowColor = '#ef4444';
+            ctx.shadowBlur = 15;
+            ctx.beginPath();
+            ctx.arc(
+                game.food.x * gridSize + gridSize / 2,
+                game.food.y * gridSize + gridSize / 2,
+                gridSize / 2 - 2,
+                0,
+                Math.PI * 2
+            );
+            ctx.fill();
+            ctx.shadowBlur = 0;
+        }
+
+        game.start = function() {
+            if (game.gameRunning) return;
+            
+            game.gameRunning = true;
+            game.gameOver = false;
+            game.snake = [{ x: 10, y: 10 }];
+            game.food = generateFood();
+            game.direction = { x: 1, y: 0 };
+            game.nextDirection = { x: 1, y: 0 };
+            game.score = 0;
+            game.level = 1;
+            scoreDisplay.textContent = game.score;
+            levelDisplay.textContent = game.level;
+
+            const difficulty = difficultySelect.value;
+            game.speed = difficultySettings[difficulty].speed;
+
+            gameLoop();
+        };
+
+        let lastUpdateTime = 0;
+
+        function gameLoop() {
+            const currentTime = Date.now();
+
+            if (currentTime - lastUpdateTime > game.speed) {
+                update();
+                lastUpdateTime = currentTime;
+            }
+
+            draw();
+
+            if (game.gameRunning) {
+                requestAnimationFrame(gameLoop);
+            }
+        }
+
+        // Keyboard controls
+        document.addEventListener('keydown', (e) => {
+            if (!game.gameRunning) return;
+
+            switch (e.key.toLowerCase()) {
+                case 'arrowup':
+                case 'w':
+                    if (game.direction.y === 0) game.nextDirection = { x: 0, y: -1 };
+                    e.preventDefault();
+                    break;
+                case 'arrowdown':
+                case 's':
+                    if (game.direction.y === 0) game.nextDirection = { x: 0, y: 1 };
+                    e.preventDefault();
+                    break;
+                case 'arrowleft':
+                case 'a':
+                    if (game.direction.x === 0) game.nextDirection = { x: -1, y: 0 };
+                    e.preventDefault();
+                    break;
+                case 'arrowright':
+                case 'd':
+                    if (game.direction.x === 0) game.nextDirection = { x: 1, y: 0 };
+                    e.preventDefault();
+                    break;
+            }
+        });
+
+        // Initial draw
+        draw();
+    </script>
+</body>
+</html>
